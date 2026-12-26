@@ -1,4 +1,4 @@
-name: Build Mod
+name: Build Mod 1.21.11
 
 on:
   push:
@@ -12,31 +12,33 @@ jobs:
 
       - name: Unzip project
         run: |
-          ZIP=$(ls -t *.zip | head -n 1)
+          ZIP=$(ls *1.21*.zip | head -n 1)
           echo "Using $ZIP"
-          rm -rf _proj && mkdir -p _proj
+          rm -rf _proj && mkdir _proj
           unzip -q -o "$ZIP" -d _proj
-          GRADLE=$(find _proj -name build.gradle | head -n 1)
-          echo "PROJECT_DIR=$(dirname "$GRADLE")" >> $GITHUB_ENV
+          F=$(find _proj -name gradlew | head -n 1)
+          echo "PROJECT_DIR=$(dirname "$F")" >> $GITHUB_ENV
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 8
+          java-version: 21
 
-      - name: Install Gradle 4.10.3
+      - name: Latest Forge for 1.21.11
         run: |
-          wget -q https://services.gradle.org/distributions/gradle-4.10.3-bin.zip
-          unzip -q gradle-4.10.3-bin.zip -d /opt
-          echo "/opt/gradle-4.10.3/bin" >> $GITHUB_PATH
+          V=$(curl -s https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml | grep -o '<version>1\.21\.11-[^<]*' | sed 's/<version>1\.21\.11-//' | sort -V | tail -n 1)
+          echo "Forge version: $V"
+          echo "FORGE_VERSION=$V" >> $GITHUB_ENV
 
       - name: Build
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          gradle --version
-          gradle setupCIWorkspace build --no-daemon
+          chmod +x gradlew
+          if [ -n "$FORGE_VERSION" ]; then ./gradlew build --no-daemon -Pforge_version=$FORGE_VERSION; else ./gradlew build --no-daemon; fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nova-client
-          path: ${{ env.PROJECT_DIR }}/build/libs/nova-client-1.0.0.jar
+          name: nova-1.21.11
+          path: |
+            ${{ env.PROJECT_DIR }}/build/libs/*.jar
+            !${{ env.PROJECT_DIR }}/build/libs/*-sources.jar
